@@ -134,6 +134,35 @@
     var codigoResolvido = '';
 
     /**
+     * Código próprio do slot ('' quando o afiliado não tem, ou o funil fechou).
+     *
+     * Serve de trava para o propagador genérico: com ele vazio, `rewriteAllLinks`
+     * NÃO pode repor o código da sessão no CTA — no upsell, o PPA do front não
+     * credita e a venda viraria tráfego do produtor, calada.
+     */
+    var codigoDoSlot = null;
+    var motivoDoSlot = '';
+
+    /** Aviso discreto de que o slot está sem código (não quebra a página). */
+    function avisarSlot(slot, motivo) {
+        try {
+            if (document.querySelector('[data-aff-slot-aviso]')) return;
+            var textos = {
+                codigo_do_slot: 'Este afiliado não tem código de afiliado neste produto.',
+                funil_nao_liberado: 'Este produto não está liberado para o afiliado.',
+                funil_indisponivel: 'Funil desligado no painel.',
+                idioma_indisponivel: 'Este idioma não está publicado no painel.'
+            };
+            var box = document.createElement('div');
+            box.setAttribute('data-aff-slot-aviso', slot);
+            box.style.cssText = 'margin:10px auto;max-width:760px;padding:8px 12px;border-radius:8px;background:#fff4e5;color:#8a4b00;font:13px/1.4 system-ui,sans-serif;text-align:center';
+            box.textContent = textos[motivo] || 'Checkout do passo indisponível no painel.';
+            var alvo = document.querySelector('[data-checkout-accept], #mainCta, a.btn-continue');
+            (alvo && alvo.parentNode ? alvo.parentNode : document.body).insertBefore(box, alvo || null);
+        } catch (_e) {}
+    }
+
+    /**
      * Pede à Cupula a URL do checkout deste slot, já com o código dele.
      *
      * Quando o Paggins injetou `acceptUrl` na URL, ESSA é a URL do pedido real
@@ -150,14 +179,38 @@
             + '&lang=' + encodeURIComponent(idiomaDaPagina())
             + '&aff=' + encodeURIComponent(ref.value);
         fetch(url, { credentials: 'same-origin' })
-            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (r) {
+                // 409/404 ainda trazem o motivo e a URL pura: o slot existe, mas
+                // este afiliado não tem código próprio nele (PerfectPay) ou o
+                // funil/idioma está fechado.
+                return r.json().catch(function () { return null; });
+            })
             .then(function (j) {
-                if (!j || !j.ok || !j.url) return;
+                if (!j) return;
+                if (!j.ok) {
+                    codigoResolvido = '';
+                    codigoDoSlot = '';
+                    motivoDoSlot = j.motivo || 'indisponivel';
+                    if (j.url) {
+                        // Sem código do slot, o CTA vai para o checkout puro.
+                        // Herdar o PPA do front é o que não credita no upsell.
+                        var aceiteBloq = document.querySelector('[data-checkout-accept], #mainCta, a.btn-continue');
+                        if (aceiteBloq) {
+                            aceiteBloq.setAttribute('href', j.url);
+                            aceiteBloq.setAttribute('data-aff-slot', slot);
+                        }
+                    }
+                    avisarSlot(slot, motivoDoSlot);
+                    return;
+                }
+                if (!j.url) return;
                 // O código certo sai da URL que a Cupula devolveu: o PPA do
                 // input não serve num checkout Paggins.
                 var certo = codigoDe(j.url);
                 if (!certo) return;
                 codigoResolvido = certo;
+                codigoDoSlot = certo;
+                motivoDoSlot = '';
                 var aceite = document.querySelector('[data-checkout-accept], #mainCta, a.btn-continue');
                 var base = aceite && aceite.getAttribute('href');
                 var alvo = base && isCheckoutLink(base) ? base : j.url;
@@ -230,6 +283,9 @@
             var a = anchors[i];
             var href = a.getAttribute('href');
             if (!isCheckoutLink(href)) continue;
+            // Em passo de upsell sem código próprio, o código da sessão não
+            // credita. Só limpa se ainda não foi decidido (null = pedido em voo).
+            if (codigoDoSlot === '' && a.getAttribute('data-aff-slot')) continue;
             if (a.getAttribute('data-aff-applied') === signature) continue;
             var newHref = appendAffiliateToUrl(href, ref);
             if (newHref !== href) a.setAttribute('href', newHref);
@@ -246,6 +302,7 @@
         if (!target || target.tagName !== 'A') return;
         var href = target.getAttribute('href');
         if (!isCheckoutLink(href)) return;
+        if (codigoDoSlot === '') return;
         var ref = codigoResolvido ? { value: codigoResolvido } : resolveRef();
         if (!ref) return;
         var newHref = appendAffiliateToUrl(href, ref);
@@ -258,6 +315,8 @@
             // Sempre reescreve com o código resolvido: o `wireCtas` da página
             // recoloca o código da sessão (o do anúncio) e, sem isto, o
             // observador o propagaria de volta, desfazendo a correção.
+            // Slot bloqueado ('' ) não recebe código nenhum.
+            if (codigoDoSlot === '') return;
             rewriteAllLinks(codigoResolvido ? { value: codigoResolvido } : ref);
         });
         observer.observe(document.body || document.documentElement, {

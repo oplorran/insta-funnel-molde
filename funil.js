@@ -418,8 +418,20 @@ module.exports = {
         if (aff) url.searchParams.set("aff", aff);
         if (upsell) url.searchParams.set("upsell", "1");
         const r = await fetchComTimeout(url.toString(), 8000);
-        const j = r && r.ok ? await r.json().catch(() => null) : null;
-        if (!j || !j.ok) return res.status(404).json({ ok: false, motivo: "checkout_nao_encontrado", slot, idioma });
+        // 409 = checkout existe, mas o afiliado não tem código deste slot (ou o
+        // funil/idioma está fechado). A Cupula manda a URL pura: devolvemos as
+        // duas coisas para o painel e para a página decidirem.
+        const j = r ? await r.json().catch(() => null) : null;
+        if (!j) return res.status(502).json({ ok: false, motivo: "cupula", slot, idioma });
+        if (!j.ok) {
+          return res.status(r.status === 409 ? 409 : 404).json({
+            ok: false,
+            motivo: j.motivo || "checkout_nao_encontrado",
+            slot,
+            idioma,
+            url: j.url || "",
+          });
+        }
         res.setHeader("Cache-Control", "private, no-store");
         res.json({ ok: true, slot, idioma, url: j.url, aff_aplicado: j.aff_aplicado, origem_codigo: j.origem_codigo });
       } catch (erro) {
