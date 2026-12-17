@@ -1,0 +1,21 @@
+{
+  "nome": "Insta Stalker",
+  "funil": "insta",
+  "descricao": "Funil Insta Stalker (site separado), sobre o molde Express da Cupula Manager.",
+  "apiCliente": "local",
+  "pixelPadraoEnv": "FB_PIXEL_ID",
+  "cloaking": {
+    "ativo": false,
+    "bloquearPaises": [],
+    "bloquearDesktop": false,
+    "exigirClique": false
+  },
+  "hub": [
+    { "nome": "Portugues", "rota": "/pt/" },
+    { "nome": "Ingles", "rota": "/en/" },
+    { "nome": "Espanhol", "rota": "/es/" },
+    { "nome": "Frances", "rota": "/fr/" },
+    { "nome": "Alemao", "rota": "/de/" },
+    { "nome": "Italiano", "rota": "/it/" }
+  ]
+}
