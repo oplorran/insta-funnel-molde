@@ -568,7 +568,14 @@ async function enviarHtml(req, res, arquivo) {
     if (px) {
       // Alinha o pixel cravado no HTML (fbq init, autoConfig e <noscript>).
       html = reescreverPixelHtml(html, px);
-      if (!/fbq\(\s*['"]init['"]/.test(html)) html = injetarHead(html, snippetPixel(px));
+      // O `pixel-loader` é a fonte ÚNICA de rastreamento: ele já injeta o stub,
+      // faz o advanced matching, dispara PageView com eventID e espelha tudo no
+      // CAPI. Se o snippet do servidor rodar junto, o stub é criado por ele,
+      // `fbq('init')` roda sem `adv` e o PageView sai sem eventID — dois inits
+      // no mesmo pixel e PageView que não deduplica. Só injetamos o snippet onde
+      // a página não carrega o loader (upsell e afins).
+      const temLoader = /js\/pixel-loader\.js/.test(html);
+      if (!temLoader && !/fbq\(\s*['"]init['"]/.test(html)) html = injetarHead(html, snippetPixel(px));
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Vary", "Host, X-Forwarded-Host");
     }
@@ -579,7 +586,7 @@ async function enviarHtml(req, res, arquivo) {
     const sessao = sessaoRobo(req);
     if (sessao) {
       const pxRobo = String(req.query.px || "").replace(/\D/g, "") || (await pixelPara(hostDe(req)));
-      html = injetarHead(html, blocoRobo(pxRobo, sessao));
+      html = injetarHead(html, blocoRobo(pxRobo, sessao, CONFIG.robo || {}));
       res.setHeader("Cache-Control", "no-store");
     }
   } catch { /* fail-open */ }

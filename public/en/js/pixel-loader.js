@@ -172,13 +172,19 @@
     // em toda página do funil. O PageView do navegador e o do CAPI compartilham
     // o pvId; serverOnly evita um segundo hit no fbq.
     function loadBrowserPixel() {
-        if (window.fbq) return;
         /* eslint-disable */
-        !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-        n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-        n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
-        t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
-        document,'script','https://connect.facebook.net/en_US/fbevents.js');
+        // NÃO retorna quando `window.fbq` já existe. O snippet legado do servidor
+        // (e o `fbq('init')` cravado nas páginas de upsell) criam o stub antes
+        // daqui; sair cedo pulava o advanced matching e o PageView com eventID,
+        // então o pixel ficava sem em/ph/fn/external_id e o CAPI sem par
+        // deduplicável. Só a criação do stub é pulada — o resto roda sempre.
+        if (!window.fbq) {
+            !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+            n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+            n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+            t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+            document,'script','https://connect.facebook.net/en_US/fbevents.js');
+        }
         /* eslint-enable */
         var adv = {};
         try {

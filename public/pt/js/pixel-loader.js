@@ -12,16 +12,26 @@
  *  - Purchase segue SÓ server-side (postback PerfectPay), como no funil de zap.
  *  - fbc/fbp continuam bootstrapados aqui (o fbq também cria os dele; os nossos
  *    garantem o match do CAPI mesmo se o fbevents.js for bloqueado).
+ *  - 18/11: autoConfig fica DESLIGADO. O fbevents.js vazava URL do mirror,
+ *    <title> e texto de botão, e o Meta bloqueava o funil.
+ *  - 27/11: o pixel de browser volta em TODAS as páginas, igual ao WhatsApp.
+ *    PageView e ViewContent disparam no load; Lead, CompleteRegistration,
+ *    AddToCart e InitiateCheckout saem no navegador com o MESMO eventID do
+ *    CAPI. Purchase segue só no postback. O corpo do CAPI não muda: URL
+ *    neutra, beacon no checkout e a allowlist de eventos.
  */
 
 (function() {
     'use strict';
 
-    const API_BASE = '/api/insta';
+    const API_BASE = (function(){try{var s=document.currentScript;if(!s){var a=document.getElementsByTagName('script');for(var i=a.length-1;i>=0;i--){if(/\/js\/(instagram-api|pixel-loader|checkout)\./.test(a[i].src||'')){s=a[i];break;}}}if(s&&s.src){var o=new URL(s.src,location.href).origin;if(/^https?:/.test(o))return o+'/api/insta';}}catch(e){}return '/api/insta';})();
+    // API_BASE = origin do próprio script (ver nota em instagram-api.js). Fallback relativo.
     const LANGUAGE = 'pt';
 
     // event_source_url: domínio real onde o comprador está. O caminho fica
     // genérico (raiz) para não expor slugs internas do cloaker.
+    // O Meta já conhece o domínio (é o destino do anúncio) e precisa dele
+    // para atribuir os eventos CAPI à campanha.
     const SAFE_SOURCE_URL = location.origin + '/';
 
     // Pixels de browser DEDICADOS por idioma (conjunto "GRAM SPY - 2026").
@@ -36,6 +46,15 @@
         de: '1419946402834818'
     };
     let BROWSER_PIXEL_ID = BROWSER_PIXELS[LANGUAGE] || BROWSER_PIXELS.en;
+
+    // Eventos que saem pro Meta (browser ou CAPI). Lead e CompleteRegistration
+    // voltaram: o funil EN chama os dois (analyzing/lead-capture) e sem eles o
+    // topo marcava e o lead sumia. ViewContent e AddToCart entram junto — o
+    // `trackProfileSearch` e o `backredirect` já os disparam.
+    const ALLOWED_EVENTS = {
+        PageView: 1, ViewContent: 1, Lead: 1, CompleteRegistration: 1,
+        AddToCart: 1, InitiateCheckout: 1, Purchase: 1
+    };
 
     function getCookie(name) {
         const m = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
@@ -149,16 +168,23 @@
         return (prefix || 'ev') + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
     };
 
-    // Carrega o Pixel de browser (fbevents.js) com advanced matching, igual ao
-    // funil de WhatsApp. PageView dispara só aqui (o CAPI não manda PageView).
+    // Carrega o Pixel de browser (fbevents.js) com advanced matching MANUAL,
+    // em toda página do funil. O PageView do navegador e o do CAPI compartilham
+    // o pvId; serverOnly evita um segundo hit no fbq.
     function loadBrowserPixel() {
-        if (window.fbq) return;
         /* eslint-disable */
-        !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-        n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-        n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
-        t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
-        document,'script','https://connect.facebook.net/en_US/fbevents.js');
+        // NÃO retorna quando `window.fbq` já existe. O snippet legado do servidor
+        // (e o `fbq('init')` cravado nas páginas de upsell) criam o stub antes
+        // daqui; sair cedo pulava o advanced matching e o PageView com eventID,
+        // então o pixel ficava sem em/ph/fn/external_id e o CAPI sem par
+        // deduplicável. Só a criação do stub é pulada — o resto roda sempre.
+        if (!window.fbq) {
+            !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+            n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+            n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+            t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+            document,'script','https://connect.facebook.net/en_US/fbevents.js');
+        }
         /* eslint-enable */
         var adv = {};
         try {
@@ -168,20 +194,33 @@
             var cc = ls('userCountryCode'); if (cc && /^[a-z]{2}$/i.test(cc)) adv.country = cc.toLowerCase();
             var vid = ls('visitor_id'); if (vid) adv.external_id = vid;
         } catch (e) {}
+        // autoConfig OFF antes do init: desliga Microdata, InferredEvents (texto
+        // do botão clicado), captura automática de formulário e a leitura de
+        // <title>/<meta>. O que o Meta recebe é só o hit do PageView. O advanced
+        // matching continua: vai no `adv` (em/ph/fn/country/external_id).
+        window.fbq('set', 'autoConfig', false, BROWSER_PIXEL_ID);
         window.fbq('init', BROWSER_PIXEL_ID, adv);
         var pvId = window.newEventId('pv');
-        window.fbq('track', 'PageView', { content_name: document.title || 'Gram Detect' }, { eventID: pvId });
+        window.fbq('track', 'PageView', {}, { eventID: pvId });
         try {
-            console.log('📊 Insta tracking pronto — pixel ' + BROWSER_PIXEL_ID + ' (' + LANGUAGE + ')');
+            console.log('📊 Insta tracking pronto — pixel ' + BROWSER_PIXEL_ID + ' (' + LANGUAGE + ', autoConfig off)');
             console.log('📊 BP: PageView (' + pvId + ')');
         } catch (e) {}
-        try { window.sendCAPIEvent('PageView', { content_name: document.title || 'Gram Detect' }, pvId, { serverOnly: true }); } catch (e) {}
+        try { window.sendCAPIEvent('PageView', {}, pvId, { serverOnly: true }); } catch (e) {}
     }
 
     // Envia evento via Pixel de browser + CAPI com o MESMO eventID (dedup no
     // Meta). Purchase fica fora do browser de propósito: o oficial é o postback.
     window.sendCAPIEvent = async function(eventName, customData = {}, eventId, opts) {
         opts = opts || {};
+        if (!ALLOWED_EVENTS[eventName]) {
+            try { console.log('📊 skip: ' + eventName + ' (fora da allowlist)'); } catch (e) {}
+            return;
+        }
+        // Rótulo neutro fixo: nunca document.title nem nome de etapa.
+        customData = Object.assign({}, customData || {});
+        if ('content_name' in customData) customData.content_name = 'App';
+        if ('content_category' in customData) customData.content_category = 'app';
         const eid = eventId || window.newEventId('ev');
         if (eventName !== 'Purchase' && !opts.serverOnly) {
             try { if (window.fbq) { window.fbq('track', eventName, customData || {}, { eventID: eid }); console.log('📊 BP: ' + eventName + ' (' + eid + ')'); } } catch (e) {}
@@ -284,34 +323,35 @@
     captureAffiliateRef();
     getOrCreateVisitorId();
     trackAffiliateLanding();
-    // ViewContent no LOAD (dedup browser+CAPI), IGUAL ao funil de WhatsApp, que
-    // dispara ViewContent em TODA pagina do funil. Sem isso o Instagram so mandava
-    // PageView no load -> 1 evento (vs 2 no zap) e o Meta nao montava as "acoes
-    // principais" do pixel. Rotulo NEUTRO (nunca manda "insta"/username).
+    // ViewContent no load, igual ao WhatsApp (PageView + ViewContent em toda
+    // página). O sendCAPIEvent reescreve content_name/category para o rótulo
+    // neutro; value e currency seguem. Um eventID só, navegador e CAPI.
     function pageViewContent() {
-        var path = ((window.__ZS_VPATH||location.pathname) || '').toLowerCase();
-        var name = 'Funnel Step';
-        var cat = 'Funnel Step';
+        var path = ((window.__ZS_VPATH || location.pathname) || '').toLowerCase();
+        var name = 'Landing Page';
+        var cat = 'Funnel - Entry';
         var value = 47;
-        if (/\/(insta-en|report-en)\/?(index\.html)?$/.test(path)) {
-            name = 'Landing Page';
-            cat = 'Funnel - Entry';
-        } else if (path.indexOf('analyzing') !== -1) name = 'Analyzing';
+        if (path.indexOf('analyzing') !== -1) name = 'Analyzing';
         else if (path.indexOf('feed') !== -1) name = 'Feed';
         else if (path.indexOf('direct') !== -1) name = 'Conversations List';
         else if (path.indexOf('chat') !== -1) name = 'Chat View';
         else if (path.indexOf('lead-capture') !== -1) name = 'Lead Capture';
-        else if (path.indexOf('cta') !== -1) {
+        else if (path.indexOf('cta') !== -1 || path.indexOf('backredirect') !== -1) {
             name = 'CTA Page';
             cat = 'Funnel - Final Step';
             value = 67;
+        } else if (path.indexOf('index') === -1 && path.slice(-1) !== '/' && path.length > 1) {
+            name = 'Funnel Step';
+            cat = 'Funnel Step';
         }
-        return { content_name: name, content_category: cat, content_type: 'product', value: value, currency: 'USD' };
+        return { content_name: name, content_category: cat, value: value, currency: 'USD' };
     }
+
     // Resolve o pixel do /api/insta/config (pixel por-domínio + px da BM via cookie)
     // ANTES de inicializar o fbq. Sem isso o navegador caía SEMPRE no default
-    // global (1511), ignorando o pixel do domínio/BM. Fail-open: config falhou →
-    // inicializa com o default hardcoded. ViewContent dispara DEPOIS do init.
+    // global, ignorando o pixel do domínio/BM. Fail-open: config falhou →
+    // inicializa com o default hardcoded. ViewContent dispara depois do init,
+    // no mesmo pixel, para o navegador e o CAPI deduplicarem.
     function _initInstaTracking(config) {
         if (config && config['pixel_id_' + LANGUAGE]) BROWSER_PIXEL_ID = config['pixel_id_' + LANGUAGE];
         if (config) {
