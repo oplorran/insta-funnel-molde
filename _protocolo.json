@@ -1,8 +1,8 @@
 {
-  "versao": "2026-12-18T13:14:41.894Z",
-  "molde": "funil-molde",
-  "hash": {
-    "server.js": "a2d72d03e851ba25e9c1095cb195984a1e6ea797e2199f7f84e0275156ebd0c7",
-    "robo.js": "e8975c20097909736acc6ec9e0d9aa67e522094bb275a7dec282e96b60daf9bb"
-  }
+    "versao":  "2026-12-18T13:32:45Z",
+    "molde":  "funil-molde",
+    "hash":  {
+                 "server.js":  "2ba6960689d88f91bd830f5629d0f2a9ce7a8716bcdec3aa737c53b48e549fd0",
+                 "robo.js":  "e8975c20097909736acc6ec9e0d9aa67e522094bb275a7dec282e96b60daf9bb"
+             }
 }

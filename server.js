@@ -690,7 +690,13 @@ async function fetchComTimeout(url, ms, init) {
     const r = await fetch(url, { ...(init || {}), signal: ctrl.signal });
     clearTimeout(t);
     return r;
-  } catch (e) { if (process.env.QA_PROXY) log("fetch erro:", url, e && e.message); return null; }
+  } catch (e) {
+    // Log sempre: este catch é o único ponto em que a causa real de um proxy
+    // quebrado existiria. Sem ele o 502 saía mudo e o diagnóstico virou
+    // tentativa às cegas.
+    log("fetch falhou:", url, e && e.message);
+    return null;
+  }
 }
 
 const CABECALHO_IMG = {
