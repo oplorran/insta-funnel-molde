@@ -1,0 +1,13 @@
+feat(robo): parametrizar pelo config e alinhar protocolo ao molde
+
+O robo era fixo nos seletores do Insta. Agora `blocoRobo` le o bloco `robo` do
+funnel.config.json (rota de config, chave de lead, seletores, funcoes), entao o
+mesmo robo.js serve qualquer funil e o que e especifico fica no config.
+
+O server.js acompanha o molde: aviso de boot e 503 sem FUNNEL_API_BASE, aviso de
+FUNNEL_FUNIL_ID divergente, health com apiCentral/envDivergente e o proxy sem
+repassar cabecalhos de transporte (o POST dava 502 em todo lead e CAPI).
+
+`_protocolo.json` registra o hash do molde de origem para o checar-protocolo.
+
+Co-Authored-By: Claude <noreply@anthropic.com>

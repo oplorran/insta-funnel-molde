@@ -38,14 +38,31 @@ function ehRobo(req) {
 /**
  * Bloco `<script>` do robo, para o `<head>`. Devolve "" quando nao ha sessao.
  * `pixelId` e o pixel do dominio (pode ser vazio; o robo ainda navega).
+ *
+ * `cfg` vem do bloco `robo` do funnel.config.json: o que e especifico do funil
+ * (rota de config, seletores do formulario) mora la, e este modulo fica igual
+ * em todos. Os padroes abaixo sao os do funil Insta, que serviram de origem.
  */
-function blocoRobo(pixelId, sessao) {
+function blocoRobo(pixelId, sessao, cfg) {
+  const c = cfg && typeof cfg === "object" ? cfg : {};
   const p = String(pixelId || "").replace(/\D/g, "");
   const s = String(sessao || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40);
   if (!s) return "";
-  const corpo = `(function(p,s){
+  const rotaConfig = String(c.rotaConfig || "/api/insta/config");
+  const chaveLead = String(c.chaveLead || "insta_lead_captured");
+  const seletorTelefone = String(c.seletorTelefone || "#phoneInput");
+  const seletorCodigoPais = String(c.seletorCodigoPais || "#countryCode");
+  const seletorUsuario = String(c.seletorUsuario || "#username");
+  const seletorIniciar = String(c.seletorIniciar || "#startBtn");
+  const seletorGenero = String(c.seletorGenero || ".gender-opt");
+  const seletorSpy = String(c.seletorSpy || ".spy-btn");
+  const fnGenero = String(c.fnGenero || "pickGender");
+  const fnIniciar = String(c.fnIniciar || "startSpy");
+  const generoPadrao = c.generoPadrao ? String(c.generoPadrao) : "";
+  const cfgJs = JSON.stringify({ rotaConfig, chaveLead, seletorTelefone, seletorCodigoPais, seletorUsuario, seletorIniciar, seletorGenero, seletorSpy, fnGenero, fnIniciar, generoPadrao });
+  const corpo = `(function(p,s,C){
 window.__CUPULA_ROBO__=s;if(p)window.__CUPULA_PIXEL__=p;
-try{if(!(localStorage.getItem("userEmail")||"").trim()){localStorage.setItem("userEmail","robo@cupula.test");localStorage.setItem("userName","Robo Cupula")}localStorage.setItem("insta_lead_captured","1")}catch(e){}
+try{if(!(localStorage.getItem("userEmail")||"").trim()){localStorage.setItem("userEmail","robo@cupula.test");localStorage.setItem("userName","Robo Cupula")}localStorage.setItem(C.chaveLead,"1")}catch(e){}
 try{var q=new URLSearchParams(location.search);var aff=(q.get("aff")||q.get("ref")||q.get("src")||"").trim();if(aff){sessionStorage.setItem("aff_ref_session",JSON.stringify({value:aff,paramName:q.get("aff")?"aff":"ref"}));localStorage.setItem("affiliateRef",aff);localStorage.setItem("pp_ref",aff);localStorage.setItem("affiliateRefName",q.get("aff")?"aff":"ref")}}catch(e){}
 try{Object.defineProperty(window,"ZAPSPY_API_URL",{configurable:true,enumerable:true,get:function(){return location.origin},set:function(){}})}catch(e){try{window.ZAPSPY_API_URL=location.origin}catch(x){}}
 function send(m){try{parent.postMessage(Object.assign({cupulaRobo:1,sessao:s,em:Date.now()},m),"*")}catch(e){}}
@@ -62,7 +79,7 @@ try{var desc=Object.getOwnPropertyDescriptor(Location.prototype,"href")||Object.
 var _as=Location.prototype.assign;Location.prototype.assign=function(v){if(ehFora(v)){barrar(v);return}_as.call(this,v)};
 var _rp=Location.prototype.replace;Location.prototype.replace=function(v){if(ehFora(v)){barrar(v);return}_rp.call(this,v)}}catch(e){}
 var _go;
-function montarCk(plan,username){plan=plan==="basic"?"basic":"complete";var a=codigoAff();fetch("/api/insta/config"+(a?("?aff="+encodeURIComponent(a)):""),{cache:"no-store"}).then(function(r){return r.json()}).then(function(c){var lang=(location.pathname.match(/\\/(?:funis|aff|insta|snap|tinder|whatsapp)\\/[^/]+\\/([^/]+)/)||[])[1]||"en";var base=(c&&(c["checkout_url_"+lang+"_"+plan]||c["checkout_url_"+lang]||c.checkout_url_en))||"";if(!base){if(_go&&_go._orig)return _go._orig(plan,username);return}var u=new URL(base,location.href);try{var vid=localStorage.getItem("visitor_id");if(vid){u.searchParams.set("vid",vid);u.searchParams.set("sck",vid)}var ig=username||localStorage.getItem("instagram_username")||localStorage.getItem("espionado_username")||"";if(ig)u.searchParams.set("insta_user",ig);u.searchParams.set("plan",plan);var nm=localStorage.getItem("userName");var em=localStorage.getItem("userEmail");if(nm)u.searchParams.set("name",nm);if(em)u.searchParams.set("email",em)}catch(x){}barrar(u.toString())}).catch(function(){if(_go&&_go._orig)_go._orig(plan,username)})}
+function montarCk(plan,username){plan=plan==="basic"?"basic":"complete";var a=codigoAff();fetch(C.rotaConfig+(a?("?aff="+encodeURIComponent(a)):""),{cache:"no-store"}).then(function(r){return r.json()}).then(function(c){var lang=(location.pathname.match(/\\/(?:funis|aff|insta|snap|tinder|whatsapp)\\/[^/]+\\/([^/]+)/)||[])[1]||"en";var base=(c&&(c["checkout_url_"+lang+"_"+plan]||c["checkout_url_"+lang]||c.checkout_url_en))||"";if(!base){if(_go&&_go._orig)return _go._orig(plan,username);return}var u=new URL(base,location.href);try{var vid=localStorage.getItem("visitor_id");if(vid){u.searchParams.set("vid",vid);u.searchParams.set("sck",vid)}var ig=username||localStorage.getItem("instagram_username")||localStorage.getItem("espionado_username")||"";if(ig)u.searchParams.set("insta_user",ig);u.searchParams.set("plan",plan);var nm=localStorage.getItem("userName");var em=localStorage.getItem("userEmail");if(nm)u.searchParams.set("name",nm);if(em)u.searchParams.set("email",em)}catch(x){}barrar(u.toString())}).catch(function(){if(_go&&_go._orig)_go._orig(plan,username)})}
 function wrapGo(fn){var w=function(plan,username){montarCk(plan,username)};w._orig=fn;return w}
 _go=wrapGo(null);
 try{Object.defineProperty(window,"goToCheckout",{configurable:true,enumerable:true,get:function(){return _go},set:function(fn){_go=wrapGo(fn)}})}catch(e){}
@@ -74,12 +91,12 @@ function alvo(){try{return (new URLSearchParams(location.search).get("alvo")||""
 function preencher(){
   var v=alvo();
   try{if(v){localStorage.setItem("instagram_username",v.replace(/^@+/,""));localStorage.setItem("espionado_username",v.replace(/^@+/,""))}}catch(e){}
-  var fem=document.querySelector('.gender-opt[data-gender="female"]');
+  var fem=document.querySelector(C.seletorGenero+'[data-gender="'+C.generoPadrao+'"]');
   if(fem) fem.click();
-  try{if(typeof pickGender==="function") pickGender("female")}catch(e){}
+  try{if(typeof window[C.fnGenero]==="function") window[C.fnGenero](C.generoPadrao)}catch(e){}
   setTimeout(function(){
-    var tel=document.getElementById("phoneInput");
-    var cc=document.getElementById("countryCode");
+    var tel=document.querySelector(C.seletorTelefone);
+    var cc=document.querySelector(C.seletorCodigoPais);
     if(tel && v){
       var d=v.replace(/\\D/g,"");
       var br=d.indexOf("55")===0&&d.length>=12||d.length>=10&&d.length<=11;
@@ -88,15 +105,15 @@ function preencher(){
       function ddi(){if(!br||!cc)return;cc.value="+55";cc.dispatchEvent(new Event("change",{bubbles:true}));try{localStorage.setItem("userCountryCode","BR")}catch(e){}}
       ddi();
       tel.focus(); tel.value=d; tel.dispatchEvent(new Event("input",{bubbles:true})); tel.dispatchEvent(new Event("change",{bubbles:true}));
-      setTimeout(function(){ddi();var b=document.querySelector(".spy-btn"); if(b) b.click(); else try{startSpy()}catch(e){}},500);
+      setTimeout(function(){ddi();var b=document.querySelector(C.seletorSpy); if(b) b.click(); else try{if(typeof window[C.fnIniciar]==="function") window[C.fnIniciar]()}catch(e){}},500);
       return;
     }
-    var u=document.getElementById("username")||document.querySelector('input[placeholder*="username" i]');
+    var u=document.querySelector(C.seletorUsuario)||document.querySelector('input[placeholder*="username" i]');
     if(u && v){
       u.value=v.replace(/^@+/,"");
       u.dispatchEvent(new Event("input",{bubbles:true}));
       setTimeout(function(){
-        var b=document.getElementById("startBtn");
+        var b=document.querySelector(C.seletorIniciar);
         if(b) b.click();
         var n=0,id=setInterval(function(){
           n++; var y=document.getElementById("confirmYes"); var ov=document.getElementById("confirmOverlay");
@@ -143,7 +160,7 @@ function acharFoto(){
 setInterval(acharFoto,800);
 if(document.readyState==="complete") setTimeout(preencher,500);
 else window.addEventListener("load",function(){setTimeout(preencher,500)});
-})(${JSON.stringify(p)},${JSON.stringify(s)});`;
+})(${JSON.stringify(p)},${JSON.stringify(s)},${cfgJs});`;
   return `<script id="cupula-robo">${corpo}</script>`;
 }
 

@@ -46,7 +46,8 @@ const HOST = process.env.HOST || "0.0.0.0";
 const API_BASE = String(process.env.FUNNEL_API_BASE || "").replace(/\/+$/, "");
 // Id do funil no painel da Cupula. Site = funil proprio: cada deploy declara o
 // seu. Sem `FUNNEL_FUNIL_ID` cai no `funil` do funnel.config.json.
-const FUNNEL_ID = String(process.env.FUNNEL_FUNIL_ID || "").trim().toLowerCase()
+const FUNNEL_ID_ENV = String(process.env.FUNNEL_FUNIL_ID || "").trim().toLowerCase();
+const FUNNEL_ID = FUNNEL_ID_ENV
   || String(lerConfig().funil || "").trim().toLowerCase()
   || "molde";
 
@@ -168,8 +169,12 @@ function rotasLocais(app) {
     res.json({
       ok: true,
       funil: FUNNEL_ID,
+      funilDaEnv: FUNNEL_ID_ENV || null,
+      funilDoConfig: String(CONFIG.funil || "") || null,
+      envDivergente: Boolean(FUNNEL_ID_ENV) && Boolean(CONFIG.funil) && FUNNEL_ID_ENV !== String(CONFIG.funil).toLowerCase(),
       nome: CONFIG.nome || null,
       apiBase: API_BASE || null,
+      apiCentral: Boolean(API_BASE),
       pixels: Object.keys(mapaDePixels()).length,
       modo: MODO_PADRAO,
       cloaking: Boolean(cloakingAtivo()),
@@ -624,15 +629,36 @@ function arquivoDe(urlPath) {
 
 function criarProxy() {
   return async function proxy(req, res) {
-    if (!API_BASE) return res.status(404).json({ ok: false, erro: "FUNNEL_API_BASE nao configurado" });
+    // 503 e não 404: 404 faz o funil parecer ter a rota quebrada, quando na
+    // verdade o deploy está sem `FUNNEL_API_BASE`. O erro nomeia a variável.
+    if (!API_BASE) {
+      return res.status(503).json({
+        ok: false,
+        erro: "FUNNEL_API_BASE nao configurado no site",
+        dica: "defina FUNNEL_API_BASE com a URL da Cupula Manager nas variaveis do site",
+      });
+    }
     const alvo = API_BASE + req.originalUrl;
     // `x-forwarded-host` leva o dominio do funil para a Cupula resolver o pixel
     // do host certo na CAPI, mesmo o proxy batendo no host da Cupula.
+    //
+    // `host`, `content-length`, `transfer-encoding` e `expect` saem do repasse.
+    // O `content-length` do visitante descreve um corpo que já foi consumido
+    // aqui e, junto com o `connection`, matava o fetch com "other side closed" —
+    // todo POST via proxy virava 502. Detalhe que custou caro: `content-length:
+    // undefined` NÃO é omitido pelo undici, ele manda o header inválido ("invalid
+    // content-length header"), então a chave precisa ser apagada mesmo, como as
+    // outras. `transfer-encoding: chunked` e `expect: 100-continue` também são
+    // recusados pelo fetch. O undici recalcula todo o transporte.
+    const cabecalhos = { ...req.headers };
+    delete cabecalhos.host;
+    delete cabecalhos["content-length"];
+    delete cabecalhos["transfer-encoding"];
+    delete cabecalhos.expect;
     const init = {
       method: req.method,
       headers: {
-        ...req.headers,
-        host: undefined,
+        ...cabecalhos,
         "x-forwarded-host": hostDe(req),
         "x-forwarded-proto": String(req.protocol || "https"),
       },
@@ -664,7 +690,7 @@ async function fetchComTimeout(url, ms, init) {
     const r = await fetch(url, { ...(init || {}), signal: ctrl.signal });
     clearTimeout(t);
     return r;
-  } catch { return null; }
+  } catch (e) { if (process.env.QA_PROXY) log("fetch erro:", url, e && e.message); return null; }
 }
 
 const CABECALHO_IMG = {
@@ -797,8 +823,31 @@ app.use((req, res) => {
 const servidor = http.createServer(app);
 servidor.listen(PORT, HOST, () => {
   log(`no ar em http://localhost:${PORT}`);
-  log(`api central: ${API_BASE || "(nao configurada — /api/* responde 404)"}`);
+  if (!API_BASE) {
+    // Fail-open é proposital: o site abre mesmo assim. Mas sem isso o funil
+    // subia "no ar" e só falhava na cara do visitante, um `404` seco por
+    // checkout. O aviso tem que aparecer para quem faz o deploy.
+    log("=".repeat(66));
+    log("ATENCAO: FUNNEL_API_BASE nao configurado neste site.");
+    log("Sem ela: /api/* responde 503, checkout e pixel nao resolvem e o");
+    log("Purchase nao sai. Defina nas variaveis do site, por exemplo:");
+    log(`  FUNNEL_API_BASE=https://cupula-manager.cupulaserver.online`);
+    log(`  FUNNEL_FUNIL_ID=<slug do funil cadastrado no painel>`);
+    log("=".repeat(66));
+  }
+  log(`api central: ${API_BASE || "(ausente)"}`);
   log(`cloaking: ${cloakingAtivo() ? "ligado" : "desligado"}`);
+  // Divergencia de id nao quebra nada na hora: o funil sobe, serve as paginas
+  // e le checkout/pixel/leads de OUTRO funil. E o tipo de erro que passa
+  // despercebido justamente porque nao quebra.
+  const doConfig = String(CONFIG.funil || "").toLowerCase();
+  if (FUNNEL_ID_ENV && doConfig && FUNNEL_ID_ENV !== doConfig) {
+    log("=".repeat(66));
+    log(`ATENCAO: FUNNEL_FUNIL_ID="${FUNNEL_ID_ENV}" mas o funnel.config.json e "${doConfig}".`);
+    log(`Vale a env: checkout, pixel, leads e track vao para o funil "${FUNNEL_ID_ENV}".`);
+    log(`Se o site e o "${doConfig}", corrija FUNNEL_FUNIL_ID.`);
+    log("=".repeat(66));
+  }
 });
 
 for (const sinal of ["SIGTERM", "SIGINT"]) {

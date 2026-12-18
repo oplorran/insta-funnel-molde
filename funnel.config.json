@@ -17,5 +17,18 @@
     { "nome": "Frances", "rota": "/fr/" },
     { "nome": "Alemao", "rota": "/de/" },
     { "nome": "Italiano", "rota": "/it/" }
-  ]
+  ],
+  "robo": {
+    "rotaConfig": "/api/insta/config",
+    "chaveLead": "insta_lead_captured",
+    "generoPadrao": "female",
+    "seletorTelefone": "#phoneInput",
+    "seletorCodigoPais": "#countryCode",
+    "seletorUsuario": "#username",
+    "seletorIniciar": "#startBtn",
+    "seletorGenero": ".gender-opt",
+    "seletorSpy": ".spy-btn",
+    "fnGenero": "pickGender",
+    "fnIniciar": "startSpy"
+  }
 }
