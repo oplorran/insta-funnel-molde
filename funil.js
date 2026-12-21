@@ -334,29 +334,41 @@ module.exports = {
           return m ? m[1] : "";
         } catch { return ""; }
       })();
-      const idioma = String(req.query.lang || doRef || "en").slice(0, 6).toLowerCase();
+      const idiomaBruto = String(req.query.lang || doRef || "en").slice(0, 6).toLowerCase();
+      const idioma = idiomaBruto === "pt-iso" ? "pt" : idiomaBruto === "es-iso" ? "es" : idiomaBruto;
       const aff = String(req.query.aff || req.query.ref || "").trim();
-      const link = async (slot, lg) => {
+      const daPagina = async (lg) => {
         try {
-          const url = new URL(`${ctx.apiBase}/api/checkout/gateway`);
+          const url = new URL(`${ctx.apiBase}/api/checkout/pagina`);
           url.searchParams.set("funil", ctx.funilId);
           url.searchParams.set("idioma", lg);
-          url.searchParams.set("slot", slot);
+          url.searchParams.set("pagina", "cta.html");
           if (aff) url.searchParams.set("aff", aff);
           const r = await fetchComTimeout(url.toString(), 8000);
-          if (!r || !r.ok) return "";
-          const j = await r.json().catch(() => null);
-          return j && j.ok ? String(j.url || "") : "";
-        } catch { return ""; }
+          const j = r ? await r.json().catch(() => null) : null;
+          if (j && j.motivo === "pagina_nao_cadastrada") return { bloqueado: true, lista: [] };
+          return { bloqueado: false, lista: j && Array.isArray(j.checkouts) ? j.checkouts : [] };
+        } catch { return { bloqueado: false, lista: [] }; }
+      };
+      const urlDaChave = (lista, nomes) => {
+        for (const nome of nomes) {
+          const achado = lista.find((c) => c && c.ok && (c.slot === nome || (c.checkout && c.checkout.produto === nome)) && c.url);
+          if (achado) return String(achado.url);
+        }
+        return "";
       };
       // Sem produto no idioma pedido, tenta o ingles e depois o portugues: o
       // funil nunca fica sem checkout por falta de cadastro de um idioma.
-      const linkResolvido = async (slot) => {
-        for (const lg of [...new Set([idioma, "en", "pt"])]) {
-          const achado = await link(slot, lg);
-          if (achado) return achado;
+      const planosDoIdioma = async (pedido) => {
+        for (const lg of [...new Set([pedido, "en", "pt"])]) {
+          const pagina = await daPagina(lg);
+          if (pagina.bloqueado) return { basico: "", completo: "" };
+          const lista = pagina.lista;
+          const basico = urlDaChave(lista, ["basic", "basico", "front"]);
+          const completo = urlDaChave(lista, ["completo", "complete"]);
+          if (basico || completo) return { basico, completo };
         }
-        return "";
+        return { basico: "", completo: "" };
       };
       // Pixel do host: o pixel-loader le `pixel_id_<idioma>` daqui. Sem pixel
       // resolvido ele cai no conjunto fixo que ja vem no arquivo.
@@ -364,16 +376,19 @@ module.exports = {
         try {
           const url = new URL(`${ctx.apiBase}/api/pixel`);
           url.searchParams.set("host", ctx.hostDe(req));
+          url.searchParams.set("funil", ctx.funilId);
+          url.searchParams.set("idioma", idioma);
+          if (aff) url.searchParams.set("aff", aff);
           const r = await fetchComTimeout(url.toString(), 6000);
           const j = r ? await r.json().catch(() => null) : null;
           return j?.pixel_id || "";
         } catch { return ""; }
       };
-      const [basicoBruto, completoBruto, pixelId] = await Promise.all([linkResolvido("front"), linkResolvido("completo"), pixel()]);
-      // Plano "completo" cai no "front" enquanto o slot dele nao existe no
-      // painel: os dois precos existem, mas o link e o mesmo ate cadastrarem.
-      const basico = basicoBruto;
-      const completo = completoBruto || basicoBruto;
+      const idiomasConfig = ["en", "pt", "es", "fr", "de", "it"];
+      const [planosPorIdioma, pixelId] = await Promise.all([
+        Promise.all(idiomasConfig.map(async (lg) => [lg, await planosDoIdioma(lg)])),
+        pixel(),
+      ]);
       res.setHeader("Cache-Control", "private, no-store");
       const resposta = {
         capi_enabled: true,
@@ -381,8 +396,10 @@ module.exports = {
         price_complete: 67,
         currency: idioma === "pt" ? "BRL" : "USD",
       };
-      if (pixelId) for (const lg of ["en", "pt", "es", "fr", "de", "it"]) resposta[`pixel_id_${lg}`] = pixelId;
-      for (const lg of ["en", "pt", "es", "fr", "de", "it"]) {
+      if (pixelId) for (const lg of idiomasConfig) resposta[`pixel_id_${lg}`] = pixelId;
+      for (const [lg, planos] of planosPorIdioma) {
+        const basico = planos.basico;
+        const completo = planos.completo || planos.basico;
         resposta[`checkout_url_${lg}`] = completo || basico;
         resposta[`checkout_url_${lg}_basic`] = basico;
         resposta[`checkout_url_${lg}_complete`] = completo;
@@ -415,12 +432,12 @@ module.exports = {
         url.searchParams.set("funil", ctx.funilId);
         url.searchParams.set("idioma", idioma);
         url.searchParams.set("slot", slot);
+        url.searchParams.set("pagina", String(req.query.pagina || (upsell ? `upsell/${slot}` : "cta.html")));
         if (aff) url.searchParams.set("aff", aff);
         if (upsell) url.searchParams.set("upsell", "1");
         const r = await fetchComTimeout(url.toString(), 8000);
-        // 409 = checkout existe, mas o afiliado não tem código deste slot (ou o
-        // funil/idioma está fechado). A Cupula manda a URL pura: devolvemos as
-        // duas coisas para o painel e para a página decidirem.
+        // 409 = checkout existe, mas o afiliado não tem código deste slot.
+        // Sem código a URL do produtor não sai: a página precisa recusar.
         const j = r ? await r.json().catch(() => null) : null;
         if (!j) return res.status(502).json({ ok: false, motivo: "cupula", slot, idioma });
         if (!j.ok) {
@@ -429,7 +446,6 @@ module.exports = {
             motivo: j.motivo || "checkout_nao_encontrado",
             slot,
             idioma,
-            url: j.url || "",
           });
         }
         res.setHeader("Cache-Control", "private, no-store");
@@ -445,6 +461,7 @@ module.exports = {
       try {
         const url = new URL(`${ctx.apiBase}/api/pixel`);
         url.searchParams.set("host", ctx.hostDe(req));
+        url.searchParams.set("funil", ctx.funilId);
         const r = await fetchComTimeout(url.toString(), 6000);
         const j = r ? await r.json().catch(() => null) : null;
         res.json({ pixel_id: j?.pixel_id || null });

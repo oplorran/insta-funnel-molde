@@ -15,6 +15,9 @@
     var API_BASE = '/api/insta';
     var LANGUAGE = 'es';
     var _cfg = null;
+    var PAGINA_FRONT = 'cta.html';
+    var _pagina = null;
+    var _paginaPromise = null;
 
     // Mapa { código-do-funil : produto-sem-afiliado } pro tráfego de e-mail.
     // Fire-and-forget; buildUrl tem fallback embutido se ainda não chegou.
@@ -69,13 +72,47 @@
      * o gateway cai para a outra plataforma — porque aí o código dele não
      * creditaria de jeito nenhum. É o único caso em que o link é trocado.
      */
+
+    function funilId() {
+        return window.__FUNNEL_ID || 'insta';
+    }
+
+    function loadPagina() {
+        if (_pagina) return Promise.resolve(_pagina);
+        if (_paginaPromise) return _paginaPromise;
+        var q = '?funil=' + encodeURIComponent(funilId())
+            + '&idioma=' + encodeURIComponent(LANGUAGE)
+            + '&pagina=' + encodeURIComponent((document.body && document.body.getAttribute('data-pagina')) || PAGINA_FRONT);
+        var aff = _codigoDaJornada();
+        if (aff) q += '&aff=' + encodeURIComponent(aff);
+        _paginaPromise = fetch('/api/checkout/pagina' + q, { cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { _pagina = d || {}; _paginaPromise = null; return _pagina; })
+            .catch(function () { _paginaPromise = null; return {}; });
+        return _paginaPromise;
+    }
+
+    function checkoutDaChave(plan) {
+        var lista = (_pagina && _pagina.checkouts) || [];
+        var nomes = plan === 'basic' ? ['basic', 'basico', 'front'] : ['completo', 'complete'];
+        for (var i = 0; i < nomes.length; i++) {
+            for (var j = 0; j < lista.length; j++) {
+                if (lista[j] && lista[j].ok && lista[j].slot === nomes[i] && lista[j].url) return lista[j].url;
+                if (lista[j] && lista[j].checkout && lista[j].checkout.produto === nomes[i] && lista[j].url) return lista[j].url;
+            }
+        }
+        return '';
+    }
+
     function urlForPlan(config, plan) {
+        if (_pagina && _pagina.motivo === 'pagina_nao_cadastrada') return '';
+        var daPagina = checkoutDaChave(plan);
+        if (daPagina) return daPagina;
+        if (_urlAfiliado()) return '';
         var sufixo = plan === 'basic' ? '_basic' : '_complete';
         var _codigo = _codigoDaJornada();
         var _plat = _plataformaDoCodigo(_codigo);
         var _urlPadrao = config['checkout_url_' + LANGUAGE + sufixo] || config['checkout_url_' + LANGUAGE] || config['checkout_url_en' + sufixo] || config.checkout_url_en;
-        // Só no /aff o código do afiliado pode trocar o gateway (fora dele o
-        // funil é do produtor e o checkout tem de ser o que já era).
         if (_urlAfiliado() && _plat) {
             var _outro = _plat === 'paggins' ? 'pp_checkout_url_' : 'checkout_url_';
             var _urlPlat = config[_outro + LANGUAGE + sufixo] || config[_outro + LANGUAGE];
@@ -197,7 +234,8 @@
     function _proceedCheckout(plan, username) {
         if (window.buzz) window.buzz([25, 40, 25]);
         plan = (plan === 'basic') ? 'basic' : 'complete';
-        return loadConfig().then(function (config) {
+        return Promise.all([loadConfig(), loadPagina()]).then(function (pair) {
+            var config = pair[0];
             username = username ||
                 localStorage.getItem('instagram_username') ||
                 localStorage.getItem('espionado_username') ||

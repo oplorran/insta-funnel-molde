@@ -65,7 +65,7 @@
     <script src="js/pixel-loader.js?v=30"></script>
     <script src="js/instagram-api.js?v=36"></script>
     <script src="/aff/shared/insta/js/insta-people.js?v=34"></script>
-    <script src="js/checkout.js?v=24"></script>
+    <script src="js/checkout.js?v=27"></script>
     <script>window.CONVERSION_CONFIG = { social: false, viewers: false, exit: false };</script>
     <script src="/aff/shared/insta/js/conversion-widgets.js?v=15" defer></script>
 
@@ -280,7 +280,8 @@
         .buy-bump { text-align: center; font-size: 11.5px; font-weight: 700; color: var(--text-muted); margin-top: 9px; }
         .buy-bump b { color: #d62976; }
         /* Plano unico: centraliza e limita a largura do card (sem mexer no tema compartilhado) */
-        .plans { grid-template-columns: 1fr; max-width: 440px; margin-left: auto; margin-right: auto; }
+        .plans { grid-template-columns: 1fr; max-width: 880px; margin-left: auto; margin-right: auto; }
+        @media (min-width: 760px) { .plans { grid-template-columns: 1fr 1fr; } }
         /* ---- #2 faixa "so no Complete" ---- */
         /* ---- #3 barra de garantia dupla junto dos botoes ---- */
         .guar-bar { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 12px 0 0; }
@@ -296,7 +297,7 @@
 
     </style>
 </head>
-<body>
+<body data-pagina="cta.html">
 
 <!-- Urgency bar -->
 <div class="urgency-bar">
@@ -421,6 +422,17 @@
         </div>
 
         <div class="plans">
+            <!-- Basic -->
+            <div class="plan">
+                <div class="plan-name">Básico</div>
+                <div class="plan-price"><small>R$</small><span class="pb">67</span></div>
+                <ul class="plan-feats">
+                    <li>Mensagens do Direct</li>
+                    <li>Fotos e vídeos</li>
+                    <li>Stories</li>
+                </ul>
+                <button class="btn btn-basic" data-checkout="basic" data-plan="basic">Desbloquear Básico — R$<span class="pb">67</span></button>
+            </div>
             <!-- Complete -->
             <div class="plan featured">
                 <div class="plan-tag">★ Melhor custo-benefício</div>
@@ -452,7 +464,7 @@
                     <div class="vs-row now2"><span>Seu preço hoje</span><b>R$97</b></div>
                     <div class="vs-note">Pagamento único · Acesso vitalício · Devolução do dinheiro em 60 dias</div>
                 </div>
-                <button class="btn btn-gradient glow" data-checkout data-plan="complete">Desbloquear Completo — R$<span class="pc">97</span></button>
+                <button class="btn btn-gradient glow" data-checkout="complete" data-plan="complete">Desbloquear Completo — R$<span class="pc">97</span></button>
                 <div class="buy-bump">🔓 <b id="bumpCount">312</b> desbloqueados hoje · <b id="bumpHour">41</b> na última hora</div>
             </div>
         </div>

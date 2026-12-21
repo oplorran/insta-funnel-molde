@@ -65,7 +65,7 @@
     <script src="js/pixel-loader.js?v=30"></script>
     <script src="js/instagram-api.js?v=35"></script>
     <script src="/aff/shared/insta/js/insta-people.js?v=34"></script>
-    <script src="js/checkout.js?v=24"></script>
+    <script src="js/checkout.js?v=27"></script>
     <script>window.CONVERSION_CONFIG = { social: false, viewers: false, exit: false };</script>
     <script src="/aff/shared/insta/js/conversion-widgets.js?v=15" defer></script>
 
@@ -305,7 +305,7 @@
         .scarcity .sc-price.expired .sc-clock { background: #b30b56; color: #fff; border-color: #b30b56; }
     </style>
 </head>
-<body>
+<body data-pagina="cta.html">
 
 <!-- Urgency bar -->
 <div class="urgency-bar">
@@ -430,6 +430,17 @@
         </div>
 
         <div class="plans">
+            <!-- Basic -->
+            <div class="plan">
+                <div class="plan-name">Básico</div>
+                <div class="plan-price"><small>$</small><span class="pb">27</span></div>
+                <ul class="plan-feats">
+                    <li>Mensajes del Direct</li>
+                    <li>Fotos y videos</li>
+                    <li>Historias</li>
+                </ul>
+                <button class="btn btn-basic" data-checkout="basic" data-plan="basic">Desbloquear Básico — $<span class="pb">27</span></button>
+            </div>
             <!-- Complete -->
             <div class="plan featured">
                 <div class="plan-tag">★ Mejor valor</div>
@@ -460,7 +471,7 @@
                     <div class="vs-row now2"><span>Tu precio hoy</span><b>$<span class="pb">37</span></b></div>
                     <div class="vs-note">Pago único · Acceso de por vida · Reembolso en 60 días</div>
                                 </div>
-                <button class="btn btn-gradient glow" data-checkout data-plan="complete">Desbloquear Completo — $<span class="pc">37</span></button>
+                <button class="btn btn-gradient glow" data-checkout="complete" data-plan="complete">Desbloquear Completo — $<span class="pc">37</span></button>
                 <div class="buy-bump">🔓 <b id="bumpCount">312</b> desbloqueados hoy · <b id="bumpHour">41</b> en la última hora</div>
                                 </div>
                             </div>

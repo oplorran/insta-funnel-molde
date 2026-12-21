@@ -142,7 +142,7 @@ async function pixelRemotoPara(host) {
   if (c && agora - c.ts < PIXEL_TTL) return c.id;
   let id = "";
   try {
-    const r = await fetchComTimeout(`${API_BASE}/api/pixel?host=${encodeURIComponent(h)}`, 2500);
+    const r = await fetchComTimeout(`${API_BASE}/api/pixel?host=${encodeURIComponent(h)}&funil=${encodeURIComponent(FUNNEL_ID)}`, 2500);
     const j = r && r.ok ? await r.json().catch(() => null) : null;
     const bruto = String((j && j.pixel_id) || "").trim();
     id = /^\d{10,20}$/.test(bruto) ? bruto : "";
@@ -569,6 +569,11 @@ async function enviarHtml(req, res, arquivo) {
   // Primeiro o modo: as paginas leem `window.__ZS_AFILIADO` no boot.
   try { html = injetarHead(html, scriptModo(req, res)); } catch { /* fail-open */ }
   try {
+    if (!/js\/jornada\.js/.test(html)) {
+      html = injetarHead(html, '<script src="/js/jornada.js" defer></script>');
+    }
+  } catch { /* fail-open */ }
+  try {
     const px = await pixelPara(hostDe(req));
     if (px) {
       // Alinha o pixel cravado no HTML (fbq init, autoConfig e <noscript>).
@@ -580,7 +585,11 @@ async function enviarHtml(req, res, arquivo) {
       // no mesmo pixel e PageView que não deduplica. Só injetamos o snippet onde
       // a página não carrega o loader (upsell e afins).
       const temLoader = /js\/pixel-loader\.js/.test(html);
-      if (!temLoader && !/fbq\(\s*['"]init['"]/.test(html)) html = injetarHead(html, snippetPixel(px));
+      const temJornada = /js\/jornada\.js/.test(html);
+      // A jornada é a fonte única do molde: persistência, CAPI, TikTok e
+      // PageView. O snippet antigo só entra se a página não carregar nem o
+      // loader nem a jornada.
+      if (!temLoader && !temJornada && !/fbq\(\s*['"]init['"]/.test(html)) html = injetarHead(html, snippetPixel(px));
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Vary", "Host, X-Forwarded-Host");
     }

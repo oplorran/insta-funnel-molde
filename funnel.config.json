@@ -29,6 +29,7 @@
     "seletorGenero": ".gender-opt",
     "seletorSpy": ".spy-btn",
     "fnGenero": "pickGender",
-    "fnIniciar": "startSpy"
+    "fnIniciar": "startSpy",
+    "seletorAvancar": "#vipBtn"
   }
 }

@@ -65,7 +65,7 @@
     <script src="js/pixel-loader.js?v=28"></script>
     <script src="js/instagram-api.js?v=34"></script>
     <script src="/aff/shared/insta/js/insta-people.js?v=30"></script>
-    <script src="js/checkout.js?v=23"></script>
+    <script src="js/checkout.js?v=27"></script>
     <script>window.CONVERSION_CONFIG = { social: false, viewers: false, exit: false };</script>
     <script src="/aff/shared/insta/js/conversion-widgets.js?v=15" defer></script>
 
@@ -305,7 +305,7 @@
         .scarcity .sc-price.expired .sc-clock { background: #b30b56; color: #fff; border-color: #b30b56; }
     </style>
 </head>
-<body>
+<body data-pagina="cta.html">
 
 <!-- Urgency bar -->
 <div class="urgency-bar">
@@ -430,6 +430,17 @@
         </div>
 
         <div class="plans">
+            <!-- Basic -->
+            <div class="plan">
+                <div class="plan-name">Basis</div>
+                <div class="plan-price"><small>€</small><span class="pb">37</span></div>
+                <ul class="plan-feats">
+                    <li>Direct-Nachrichten</li>
+                    <li>Fotos und Videos</li>
+                    <li>Stories</li>
+                </ul>
+                <button class="btn btn-basic" data-checkout="basic" data-plan="basic">Basis freischalten — €<span class="pb">37</span></button>
+            </div>
             <!-- Complete -->
             <div class="plan featured">
                 <div class="plan-tag">★ Bestes Preis-Leistungs-Verhältnis</div>
@@ -460,7 +471,7 @@
                     <div class="vs-row now2"><span>Dein Preis heute</span><b>€67</b></div>
                     <div class="vs-note">Einmalige Zahlung · Lebenslanger Zugang · Geld-zurück in 60 Tagen</div>
                 </div>
-                <button class="btn btn-gradient glow" data-checkout data-plan="complete">Komplett freischalten — €<span class="pc">67</span></button>
+                <button class="btn btn-gradient glow" data-checkout="complete" data-plan="complete">Komplett freischalten — €<span class="pc">67</span></button>
                 <div class="buy-bump">🔓 <b id="bumpCount">312</b> heute freigeschaltet · <b id="bumpHour">41</b> in der letzten Stunde</div>
             </div>
         </div>

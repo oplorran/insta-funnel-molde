@@ -111,7 +111,7 @@
     function idiomaDaPagina() {
         try {
             var m = (window.location.pathname || '').match(/\/([a-z]{2}(?:-iso)?)(?:\/|$)/);
-            return m ? m[1].toLowerCase().replace(/-.*$/, '') : 'en';
+            return m ? m[1].toLowerCase() : 'en';
         } catch (_e) { return 'en'; }
     }
 
@@ -172,12 +172,21 @@
      * Só mexe no CTA de aceite; o resto da página fica intacto. Falha em
      * silêncio: o propagador genérico abaixo ainda vale como rede.
      */
+    function paginaDaPagina() {
+        var marcada = document.body && document.body.getAttribute('data-pagina');
+        if (marcada) return marcada;
+        var slot = slotDaPagina();
+        return slot ? ('upsell/' + slot) : '';
+    }
+
     function pedirCheckoutDoSlot(ref) {
         var slot = slotDaPagina();
-        if (!slot || !ref || !ref.value) return;
-        var url = '/api/insta/checkout?slot=' + encodeURIComponent(slot)
-            + '&lang=' + encodeURIComponent(idiomaDaPagina())
-            + '&aff=' + encodeURIComponent(ref.value);
+        var pagina = paginaDaPagina();
+        if (!slot || !pagina) return;
+        var url = '/api/checkout/pagina?pagina=' + encodeURIComponent(pagina)
+            + '&idioma=' + encodeURIComponent(idiomaDaPagina())
+            + '&funil=' + encodeURIComponent(window.__FUNNEL_ID || 'insta');
+        if (ref && ref.value) url += '&aff=' + encodeURIComponent(ref.value);
         fetch(url, { credentials: 'same-origin' })
             .then(function (r) {
                 // 409/404 ainda trazem o motivo e a URL pura: o slot existe, mas
@@ -187,33 +196,41 @@
             })
             .then(function (j) {
                 if (!j) return;
-                if (!j.ok) {
+                var lista = Array.isArray(j.checkouts) ? j.checkouts : [];
+                var item = null;
+                for (var i = 0; i < lista.length; i++) {
+                    if (lista[i] && (lista[i].slot === slot || (lista[i].checkout && lista[i].checkout.produto === slot))) {
+                        item = lista[i];
+                        break;
+                    }
+                }
+                if (!item && lista.length === 1) item = lista[0];
+                if (!item) {
+                    if (!j.ok) avisarSlot(slot, j.motivo || 'checkout_nao_encontrado');
+                    return;
+                }
+                var injetado = false;
+                try { injetado = !!new URLSearchParams(location.search).get('acceptUrl'); } catch (_e) {}
+                if (!item.ok) {
                     codigoResolvido = '';
                     codigoDoSlot = '';
-                    motivoDoSlot = j.motivo || 'indisponivel';
-                    if (j.url) {
-                        // Sem código do slot, o CTA vai para o checkout puro.
-                        // Herdar o PPA do front é o que não credita no upsell.
-                        var aceiteBloq = document.querySelector('[data-checkout-accept], #mainCta, a.btn-continue');
-                        if (aceiteBloq) {
-                            aceiteBloq.setAttribute('href', j.url);
-                            aceiteBloq.setAttribute('data-aff-slot', slot);
-                        }
-                    }
+                    motivoDoSlot = item.motivo || 'indisponivel';
                     avisarSlot(slot, motivoDoSlot);
                     return;
                 }
-                if (!j.url) return;
-                // O código certo sai da URL que a Cupula devolveu: o PPA do
-                // input não serve num checkout Paggins.
-                var certo = codigoDe(j.url);
+                if (!item.url) return;
+                var aceite = document.querySelector('[data-checkout-accept], #mainCta, a.btn-continue');
+                if (!injetado && aceite) {
+                    aceite.setAttribute('href', item.url);
+                    aceite.setAttribute('data-aff-slot', slot);
+                }
+                var certo = codigoDe(item.url);
                 if (!certo) return;
                 codigoResolvido = certo;
                 codigoDoSlot = certo;
                 motivoDoSlot = '';
-                var aceite = document.querySelector('[data-checkout-accept], #mainCta, a.btn-continue');
                 var base = aceite && aceite.getAttribute('href');
-                var alvo = base && isCheckoutLink(base) ? base : j.url;
+                var alvo = base && isCheckoutLink(base) ? base : item.url;
                 var comCodigo = appendAffiliateToUrl(alvo, { value: certo });
                 if (aceite && comCodigo) {
                     aceite.setAttribute('href', comCodigo);
@@ -337,8 +354,6 @@
             // página desfaça o código do produto.
             rewriteAllLinks(ref);
             setupObserver(ref);
-            pedirCheckoutDoSlot(ref);
-            setTimeout(function () { pedirCheckoutDoSlot(ref); }, 2000);
             try {
                 console.log(
                     '[UpsellAffiliate] propagating',
@@ -351,6 +366,9 @@
                 console.log('[UpsellAffiliate] no affiliate ref in this session — links untouched (producer attribution)');
             } catch (_e) { /* noop */ }
         }
+        // Mesmo sem afiliado a página busca o checkout cadastrado para ela.
+        pedirCheckoutDoSlot(ref);
+        setTimeout(function () { pedirCheckoutDoSlot(ref); }, 2000);
         document.addEventListener('click', handleClickFallback, true);
     }
 
