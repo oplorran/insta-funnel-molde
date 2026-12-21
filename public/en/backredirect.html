@@ -101,7 +101,7 @@
         @media (max-width:380px){h1{font-size:25px}.pr .new{font-size:34px}}
     </style>
 </head>
-<body>
+<body data-pagina="backredirect">
 <div class="top">⏱ Your report access expires in <b id="topTimer">--:--</b> — <b style="color:#fff">SAVE $10</b> ends with it</div>
 
 <div class="wrap">
@@ -150,7 +150,7 @@
 
     <div class="timer">⏱ Discount expires in <b id="offerTimer">--:--</b></div>
 
-    <a href="#" class="cta" id="claimBtn">🔓 Yes! Unlock My Report for $<span class="np">39</span><small>Claim 20% OFF — instant access</small></a>
+    <a href="#" class="cta" id="claimBtn" data-checkout="discount">🔓 Yes! Unlock My Report for $<span class="np">39</span><small>Claim 20% OFF — instant access</small></a>
     <div class="viewers"><span class="ld"></span><b id="viewers">47</b>&nbsp;people are viewing this offer right now</div>
     <div class="pay"><span>VISA</span><span>Mastercard</span><span>AMEX</span><span>Discover</span><span>Apple Pay</span><span>Google Pay</span></div>
 
@@ -177,16 +177,16 @@
     <div class="fine">🔒 256-bit SSL encrypted · 100% anonymous · Undetectable<br>This discount will not be shown again after you leave.</div>
 </div>
 
-<div class="sticky" id="sticky"><a href="#" class="cta" id="claimBtn2">🔓 Unlock for $<span class="np">39</span> — 20% OFF</a></div>
+<div class="sticky" id="sticky"><a href="#" class="cta" id="claimBtn2" data-checkout="discount">🔓 Unlock for $<span class="np">39</span> — 20% OFF</a></div>
 <div class="ov" id="ov"><div class="sp"></div><div>Redirecting to secure checkout...</div></div>
 
 <script>
 (function () {
     // ─── CONFIG ──────────────────────────────────────────────────────────
-    var DISCOUNT_CHECKOUT = 'https://go.centerpag.com/PPU38CQIEBA?upsell=true'; // $39 special price
+    var DISCOUNT_CHECKOUT = ''; // $39 special price
     // FRONT: /aff usa o produto novo; o funil do produtor fica no antigo.
-    var FRONT_CHECKOUT    = 'https://go.centerpag.com/PPU38CQIEB9?upsell=true';
-    var PP_CHECKOUT_URL   = 'https://go.centerpag.com/PPU38CQIEBA?upsell=true'; // PerfectPay (afiliados PPA)
+    var FRONT_CHECKOUT    = '';
+    var PP_CHECKOUT_URL   = ''; // PerfectPay (afiliados PPA)
     var CHECKOUT_URL = DISCOUNT_CHECKOUT || FRONT_CHECKOUT;
 
     // Roteamento por plataforma: PPA → PerfectPay, outros → Paggins (padrão)
@@ -297,6 +297,11 @@
 
     function claim(ev) {
         if (ev && ev.preventDefault) ev.preventDefault();
+        if (window.CupulaJornada && typeof window.CupulaJornada.irParaCheckout === 'function') {
+            window.CupulaJornada.irParaCheckout((document.getElementById('claimBtn') && document.getElementById('claimBtn').getAttribute('data-checkout')) || 'discount').catch(function () { window.__brGoing = false; });
+            return;
+        }
+
         if (window.__brGoing) return; window.__brGoing = true;
         var ov = document.getElementById('ov'); if (ov) ov.style.display = 'flex';
         try { sessionStorage.removeItem(FLAG); } catch (e) {}

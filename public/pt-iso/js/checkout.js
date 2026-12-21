@@ -303,8 +303,10 @@
             btn.dataset.checkoutInitialized = 'true';
             btn.addEventListener('click', function (e) {
                 e.preventDefault();
+                e.stopPropagation();
+                if (e.stopImmediatePropagation) e.stopImmediatePropagation();
                 window.goToCheckout(btn.getAttribute('data-plan') || 'complete');
-            });
+            }, true);
         });
     }
 

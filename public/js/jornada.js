@@ -57,6 +57,12 @@
   }
 
   function visitorId() {
+    var q = new URLSearchParams(location.search);
+    var daUrl = String(q.get("vid") || q.get("sck") || "").trim();
+    if (/^[A-Za-z0-9_.-]{6,80}$/.test(daUrl)) {
+      lsSet(CHAVE_VID, daUrl);
+      return daUrl;
+    }
     var v = lsGet(CHAVE_VID);
     if (!v) {
       v = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);

@@ -130,6 +130,14 @@ module.exports = {
   rotas(ctx) {
     const { app, fetchComTimeout, log } = ctx;
 
+    app.use((req, res, next) => {
+      const p = String(req.path || "");
+      if (/^\/(aff\/)?insta-stalker(\/|$)/.test(p) || /^\/insta(\/|$)/.test(p)) {
+        return res.status(404).send("nao encontrado");
+      }
+      next();
+    });
+
     // Sem chave o funil ainda abre; as telas de perfil e que ficam sem dados.
     if (!chave()) log("aviso: RAPIDAPI_KEY ausente — /api/insta/* sem fonte externa");
 

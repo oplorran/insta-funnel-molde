@@ -1,9 +1,9 @@
 {
-  "versao": "2026-12-21T13:10:23.314Z",
+  "versao": "2026-12-21T21:07:23.231Z",
   "molde": "funil-molde",
   "hash": {
     "server.js": "dd4d224c1d523ce260a98e685f8f746df13bf4daad5e8a65df909eca6df9bd58",
     "robo.js": "7001a25c278d8c919b47fb0a723ae3f9f37fe60f0b31f3b40d46ef4f0d1657f8",
-    "public/js/jornada.js": "a98faaa534b7a91c14ba3af83804af04bbffba0047a27c2fd0cda9bb52337044"
+    "public/js/jornada.js": "8b92d0775ad51bfbf978f69b395aff064ca82ca47acee3c6b4c27c6ca2d294d9"
   }
 }
