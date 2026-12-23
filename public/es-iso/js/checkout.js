@@ -304,7 +304,7 @@
                 e.preventDefault();
                 e.stopPropagation();
                 if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-                window.goToCheckout(btn.getAttribute('data-plan') || 'complete');
+                window.goToCheckout(btn.getAttribute('data-checkout') || btn.getAttribute('data-plan') || 'completo');
             }, true);
         });
     }
