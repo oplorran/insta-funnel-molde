@@ -570,7 +570,7 @@ async function enviarHtml(req, res, arquivo) {
   try { html = injetarHead(html, scriptModo(req, res)); } catch { /* fail-open */ }
   try {
     if (!/js\/jornada\.js/.test(html)) {
-      html = injetarHead(html, '<script src="/js/jornada.js" defer></script>');
+      html = injetarHead(html, '<script src="/js/jornada.js?v=20261223o" defer></script>');
     }
   } catch { /* fail-open */ }
   try {
