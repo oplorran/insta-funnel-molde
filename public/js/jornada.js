@@ -314,7 +314,10 @@
       btn.setAttribute("data-checkout-jornada", "1");
       btn.addEventListener("click", function (e) {
         e.preventDefault();
-        irParaCheckout(chaveDoBotao(btn)).catch(function () {});
+        irParaCheckout(chaveDoBotao(btn)).catch(function () {
+          var lo = document.getElementById("payLoading");
+          if (lo) lo.style.display = "none";
+        });
       });
     });
   }
