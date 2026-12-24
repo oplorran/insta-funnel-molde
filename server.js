@@ -128,26 +128,57 @@ function pixelLocalPara(host) {
 const cachePixel = new Map();
 const PIXEL_TTL = 15_000;
 
+function idiomaDoPedido(req) {
+  const caminho = String((req && (req.path || req.url)) || "");
+  const m = caminho.match(/\/(en|pt|es|fr|it|de|pt-iso|es-iso)(\/|$)/);
+  if (m && m[1]) return m[1] === "pt-iso" ? "pt" : m[1] === "es-iso" ? "es" : m[1];
+  return "en";
+}
+
+function marcaHtml(html, attr) {
+  const re = new RegExp(attr + "=[\"']([^\"']+)[\"']", "i");
+  const m = String(html || "").match(re);
+  return m ? String(m[1] || "").trim() : "";
+}
+
+function contextoPixel(req, html) {
+  const q = (req && req.query) || {};
+  return {
+    host: hostDe(req),
+    aff: String(q.aff || q.ref || "").trim(),
+    slot: marcaHtml(html, "data-slot") || String(q.slot || q.produto || "").trim(),
+    idioma: String(q.idioma || q.lang || "").trim() || idiomaDoPedido(req),
+    pagina: marcaHtml(html, "data-pagina") || String(q.pagina || "").trim(),
+  };
+}
+
 /**
- * Pergunta o pixel do dominio a Cupula: `GET {FUNNEL_API_BASE}/api/pixel?host=`.
- * A Cupula decide pelo dono do dominio (afiliado ou sistema). Fail-open: sem
- * API central ou com erro, devolve "" e o fallback local assume.
+ * Pergunta o pixel a Cupula com host + afiliado + slot. O cache inclui esses
+ * campos: na URL padrao do produtor o mesmo host serve pixels diferentes.
  */
-async function pixelRemotoPara(host) {
+async function pixelRemotoPara(ctx) {
   if (!API_BASE) return "";
-  const h = String(host || "").toLowerCase().replace(/^www\./, "");
+  const h = String((ctx && ctx.host) || "").toLowerCase().replace(/^www\./, "");
   if (!h) return "";
+  const chave = [h, ctx.aff || "", ctx.slot || "", ctx.idioma || "", ctx.pagina || ""].join("|");
   const agora = Date.now();
-  const c = cachePixel.get(h);
+  const c = cachePixel.get(chave);
   if (c && agora - c.ts < PIXEL_TTL) return c.id;
   let id = "";
   try {
-    const r = await fetchComTimeout(`${API_BASE}/api/pixel?host=${encodeURIComponent(h)}&funil=${encodeURIComponent(FUNNEL_ID)}`, 2500);
+    const q = new URLSearchParams();
+    q.set("host", h);
+    q.set("funil", FUNNEL_ID);
+    if (ctx.idioma) q.set("idioma", ctx.idioma);
+    if (ctx.slot) q.set("slot", ctx.slot);
+    if (ctx.aff) q.set("aff", ctx.aff);
+    if (ctx.pagina) q.set("pagina", ctx.pagina);
+    const r = await fetchComTimeout(`${API_BASE}/api/pixel?${q.toString()}`, 2500);
     const j = r && r.ok ? await r.json().catch(() => null) : null;
     const bruto = String((j && j.pixel_id) || "").trim();
     id = /^\d{10,20}$/.test(bruto) ? bruto : "";
   } catch { /* fail-open */ }
-  cachePixel.set(h, { id, ts: agora });
+  cachePixel.set(chave, { id, ts: agora });
   if (cachePixel.size > 5000) {
     for (const [k, v] of cachePixel) if (agora - v.ts > PIXEL_TTL) cachePixel.delete(k);
   }
@@ -155,13 +186,14 @@ async function pixelRemotoPara(host) {
 }
 
 /**
- * Pixel do host: a Cupula e a fonte (dominio -> pixel). Sem resposta dela,
- * cai no mapa local e no padrao do funil.
+ * Pixel da pagina: produto do afiliado, senao dominio, senao produtor.
+ * Sem resposta da Cupula, cai no mapa local e no padrao do funil.
  */
-async function pixelPara(host) {
-  const remoto = await pixelRemotoPara(host);
+async function pixelPara(req, html) {
+  const ctx = contextoPixel(req, html);
+  const remoto = await pixelRemotoPara(ctx);
   if (remoto) return remoto;
-  return pixelLocalPara(host);
+  return pixelLocalPara(ctx.host);
 }
 
 function rotasLocais(app) {
@@ -574,7 +606,7 @@ async function enviarHtml(req, res, arquivo) {
     }
   } catch { /* fail-open */ }
   try {
-    const px = await pixelPara(hostDe(req));
+    const px = await pixelPara(req, html);
     if (px) {
       // Alinha o pixel cravado no HTML (fbq init, autoConfig e <noscript>).
       html = reescreverPixelHtml(html, px);
@@ -599,7 +631,7 @@ async function enviarHtml(req, res, arquivo) {
   try {
     const sessao = sessaoRobo(req);
     if (sessao) {
-      const pxRobo = String(req.query.px || "").replace(/\D/g, "") || (await pixelPara(hostDe(req)));
+      const pxRobo = String(req.query.px || "").replace(/\D/g, "") || (await pixelPara(req, html));
       html = injetarHead(html, blocoRobo(pxRobo, sessao, CONFIG.robo || {}));
       res.setHeader("Cache-Control", "no-store");
     }

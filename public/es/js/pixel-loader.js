@@ -235,6 +235,8 @@
                     event_id: eid,
                     event_source_url: SAFE_SOURCE_URL,
                     language: LANGUAGE,
+                    aff: (window.zsAffiliateRef && window.zsAffiliateRef() && window.zsAffiliateRef().value) || undefined,
+                    slot: (document.body && document.body.getAttribute("data-slot")) || "front",
                     client_ip: clientIp || undefined,
                     user_data: {
                         fbc: getCookie('_fbc') || ls('_fbc'),
@@ -295,8 +297,14 @@
     }
 
     async function loadConfig() {
-        try { const res = await fetch(`${API_BASE}/config?lang=${LANGUAGE}`); return await res.json(); }
-        catch (e) { return null; }
+        try {
+            var aff = window.zsAffiliateRef && window.zsAffiliateRef();
+            var slot = (document.body && document.body.getAttribute("data-slot")) || "front";
+            var q = "lang=" + encodeURIComponent(LANGUAGE) + "&slot=" + encodeURIComponent(slot);
+            if (aff && aff.value) q += "&aff=" + encodeURIComponent(aff.value);
+            const res = await fetch(`${API_BASE}/config?` + q);
+            return await res.json();
+        } catch (e) { return null; }
     }
 
     // Chegada de afiliado. O funil de Instagram não gravava visita nenhuma em

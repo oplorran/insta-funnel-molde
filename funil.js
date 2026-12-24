@@ -386,6 +386,8 @@ module.exports = {
           url.searchParams.set("host", ctx.hostDe(req));
           url.searchParams.set("funil", ctx.funilId);
           url.searchParams.set("idioma", idioma);
+          url.searchParams.set("slot", String(req.query.slot || "front"));
+          url.searchParams.set("pagina", String(req.query.pagina || "index.html"));
           if (aff) url.searchParams.set("aff", aff);
           const r = await fetchComTimeout(url.toString(), 6000);
           const j = r ? await r.json().catch(() => null) : null;
@@ -470,6 +472,10 @@ module.exports = {
         const url = new URL(`${ctx.apiBase}/api/pixel`);
         url.searchParams.set("host", ctx.hostDe(req));
         url.searchParams.set("funil", ctx.funilId);
+        url.searchParams.set("idioma", String(req.query.lang || req.query.idioma || "en"));
+        url.searchParams.set("slot", String(req.query.slot || "front"));
+        const aff = String(req.query.aff || req.query.ref || "").trim();
+        if (aff) url.searchParams.set("aff", aff);
         const r = await fetchComTimeout(url.toString(), 6000);
         const j = r ? await r.json().catch(() => null) : null;
         res.json({ pixel_id: j?.pixel_id || null });
@@ -499,6 +505,9 @@ module.exports = {
             funnel_language: b.language,
             client_ip: b.client_ip,
             funil: ctx.funilId,
+            aff: b.aff || b.ref,
+            slot: b.slot,
+            product_code: b.product_code || b.productCode,
             user_data: b.user_data,
             custom_data: b.custom_data,
           }),
