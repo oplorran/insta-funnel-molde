@@ -240,20 +240,25 @@
       var mapa = { ViewContent: "ViewContent", Lead: "SubmitForm", InitiateCheckout: "InitiateCheckout", AddToCart: "AddToCart", CompleteRegistration: "CompleteRegistration", Purchase: "CompletePayment" };
       window.ttq.track(mapa[nome] || nome, { content_name: extra.slot || slotDaPagina() }, { event_id: id });
     }
-    post("/api/capi/event", {
-      event_name: nome,
-      event_id: id,
-      event_source_url: location.href,
-      language: idiomaDaPagina(),
-      funil: funilId(),
-      slot: extra.slot || slotDaPagina(),
-      aff: jornada.aff || jornada.ref || "",
-      product_code: extra.product_code || "",
-      ttp: cookie("_ttp"),
-      ttclid: jornada.ttclid || "",
-      user_data: { fbc: cookie("_fbc"), fbp: cookie("_fbp"), email: extra.email || "", phone: extra.phone || "" },
-      custom_data: { content_name: extra.slot || slotDaPagina(), value: extra.value, currency: extra.currency }
-    });
+    // Com pixel-loader, PageView e ViewContent já saem por /api/insta/capi.
+    // Repetir aqui duplicaria o mesmo acesso depois que o parser passar a ler o corpo.
+    var pularCapiDaJornada = loaderDaPagina && (nome === "PageView" || nome === "ViewContent");
+    if (!pularCapiDaJornada) {
+      post("/api/capi/event", {
+        event_name: nome,
+        event_id: id,
+        event_source_url: location.href,
+        language: idiomaDaPagina(),
+        funil: funilId(),
+        slot: extra.slot || slotDaPagina(),
+        aff: jornada.aff || jornada.ref || "",
+        product_code: extra.product_code || "",
+        ttp: cookie("_ttp"),
+        ttclid: jornada.ttclid || "",
+        user_data: { fbc: cookie("_fbc"), fbp: cookie("_fbp"), email: extra.email || "", phone: extra.phone || "" },
+        custom_data: { content_name: extra.slot || slotDaPagina(), value: extra.value, currency: extra.currency }
+      });
+    }
     post("/api/tiktok/event", {
       event_name: nome,
       event_id: id,

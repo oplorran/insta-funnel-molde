@@ -228,8 +228,12 @@
         try {
             // Só espera na 1ª página (depois fica em cache na sessão); teto curto pra
             // não perder o evento se a pessoa sair logo.
+            // IC e ATC saem no clique e a página redireciona: o beacon não espera IPv6.
+            const _preNav = /^(InitiateCheckout|AddToCart)$/.test(eventName);
             let clientIp = '';
-            try { clientIp = await Promise.race([ipv6Ready, new Promise(function (r) { setTimeout(function () { r(''); }, 600); })]); } catch (e) {}
+            if (!_preNav) {
+                try { clientIp = await Promise.race([ipv6Ready, new Promise(function (r) { setTimeout(function () { r(''); }, 600); })]); } catch (e) {}
+            }
             const _body = JSON.stringify({
                     event_name: eventName,
                     event_id: eid,
@@ -253,7 +257,6 @@
                 });
             // IC e ATC: sendBeacon sobrevive ao redirect pro checkout.
             // Os demais: fetch com keepalive (resposta visível no console).
-            const _preNav = /^(InitiateCheckout|AddToCart)$/.test(eventName);
             if (_preNav && navigator.sendBeacon) {
                 const _ok = navigator.sendBeacon(`${API_BASE}/capi`, new Blob([_body], { type: 'application/json' }));
                 try { console.log((_ok ? '✅' : '⚠️') + ' S: ' + eventName + ' (' + eid + ') [beacon]'); } catch (e) {}

@@ -23,6 +23,11 @@ const TTL = (() => {
 const MAX_CACHE = 2000;
 const HOST_PADRAO = "real-time-instagram-scraper-api1.p.rapidapi.com";
 const TIMEOUT = 25000;
+// Parser só nas rotas que leem o corpo. Um `express.json` global esvaziaria o
+// proxy `/api/*`, que encaminha o stream cru de PageView e ViewContent.
+const lerJson = require("express").json({ limit: "64kb" });
+// O snapshot de perfil leva listas de following/followers/posts e passa fácil de 64kb.
+const lerJsonCache = require("express").json({ limit: "2mb" });
 
 const cache = new Map(); // chave -> { json, ts }
 const emVoo = new Map(); // chave -> Promise
@@ -243,7 +248,7 @@ module.exports = {
       res.json(item.json);
     });
 
-    app.post("/api/insta/cache-profile", (req, res) => {
+    app.post("/api/insta/cache-profile", lerJsonCache, (req, res) => {
       let corpo = req.body || {};
       if (typeof corpo === "string") { try { corpo = JSON.parse(corpo); } catch { corpo = {}; } }
       const u = String(corpo.username || "").replace(/^@+/, "").trim().toLowerCase();
@@ -254,7 +259,7 @@ module.exports = {
 
     // Chegada de afiliado e passos da jornada. A Cupula ja tem /api/track; aqui
     // so traduzimos para o protocolo dela, sem segurar a resposta.
-    app.post("/api/insta/landing", async (req, res) => {
+    app.post("/api/insta/landing", lerJson, async (req, res) => {
       res.status(204).end();
       try {
         const b = req.body || {};
@@ -272,7 +277,7 @@ module.exports = {
       } catch (erro) { log("insta landing:", erro.message); }
     });
 
-    app.post("/api/insta/step", async (req, res) => {
+    app.post("/api/insta/step", lerJson, async (req, res) => {
       res.status(204).end();
       try {
         const b = req.body || {};
@@ -293,7 +298,7 @@ module.exports = {
     });
 
     // Lead do funil -> /api/leads da Cupula. Traduz os nomes de campo.
-    app.post("/api/insta/lead", async (req, res) => {
+    app.post("/api/insta/lead", lerJson, async (req, res) => {
       const b = req.body || {};
       const username = String(b.username_searched || b.username || "").trim();
       const email = String(b.email || "").trim();
@@ -488,7 +493,7 @@ module.exports = {
     app.post("/api/insta/stealth", (req, res) => res.status(204).end());
 
     // Chamada crua do funil -> CAPI da Cupula (mesmo payload, so troca o host).
-    app.post("/api/insta/capi", async (req, res) => {
+    app.post("/api/insta/capi", lerJson, async (req, res) => {
       const b = req.body || {};
       try {
         const r = await fetchComTimeout(`${ctx.apiBase}/api/capi/event`, 10000, {
