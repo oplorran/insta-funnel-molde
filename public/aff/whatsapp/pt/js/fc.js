@@ -15,6 +15,30 @@
 (function () { try { var w = (localStorage.getItem('userWhatsApp') || '').replace(/\D/g, ''); if (w && w === (localStorage.getItem('targetPhone') || '').replace(/\D/g, '')) localStorage.removeItem('userWhatsApp'); } catch (e) {} })();
 
 const FacebookCAPI = {
+    codigoAfiliadoCapi: function() {
+        try {
+            var q = new URLSearchParams(window.location.search);
+            var daUrl = q.get('aff') || q.get('ref') || '';
+            if (daUrl) return daUrl;
+        } catch (e) {}
+        try {
+            var jornada = JSON.parse(localStorage.getItem('cupula_jornada') || '{}') || {};
+            if (jornada.aff || jornada.ref) return jornada.aff || jornada.ref;
+        } catch (e2) {}
+        try {
+            var sessao = JSON.parse(sessionStorage.getItem('aff_ref_session') || '{}') || {};
+            if (sessao.value) return sessao.value;
+        } catch (e3) {}
+        return '';
+    },
+    slotCapi: function() {
+        var caminho = String(window.location.pathname || '').toLowerCase();
+        var upsell = caminho.match(/\/upsell\/(up\d+)/);
+        if (upsell) return upsell[1];
+        if (caminho.indexOf('/light/') >= 0) return 'light';
+        return 'front';
+    },
+
     // Sempre usar o backend Railway para CAPI (os funis podem estar em zappdetect.com, afiliado.whatstalker.com, etc.)
     API_URL: (function () {
         try {
@@ -232,6 +256,8 @@ const FacebookCAPI = {
                 fbc: userData.fbc,
                 fbp: userData.fbp,
                 eventSourceUrl: window.location.href,
+                aff: (this.codigoAfiliadoCapi ? this.codigoAfiliadoCapi() : (typeof codigoAfiliadoCapi === 'function' ? codigoAfiliadoCapi() : '')),
+                slot: (this.slotCapi ? this.slotCapi() : (typeof slotCapi === 'function' ? slotCapi() : 'front')),
                 // Idioma/funil sobrescrevíveis pela página via window.FC_OVERRIDES
                 // (default = WhatsApp PT, comportamento original intacto). Os upsells
                 // do Instagram setam { funnelLanguage:'<lang>', funnel:'instagram' }
