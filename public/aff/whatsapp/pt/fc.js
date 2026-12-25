@@ -244,7 +244,7 @@ const FacebookCAPI = {
             });
 
             const body = JSON.stringify(payload);
-            const url = `${this.API_URL}/api/t/e`;
+            const url = `${this.API_URL}/api/capi/event`;
             // IC e ATC acontecem no clique de compra, imediatamente antes do
             // redirect pro checkout. sendBeacon sobrevive à navegação; fetch
             // com keepalive falha em ~95% dos casos (1.2s de janela).

@@ -180,11 +180,19 @@
     return caminho;
   }
 
-  function post(caminho, corpo) {
+  function post(caminho, corpo, beacon) {
+    var body = JSON.stringify(corpo);
+    if (beacon && navigator.sendBeacon) {
+      try {
+        if (navigator.sendBeacon(api(caminho), new Blob([body], { type: "application/json" }))) {
+          return Promise.resolve(null);
+        }
+      } catch (e) {}
+    }
     return fetch(api(caminho), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(corpo),
+      body: body,
       keepalive: true
     }).catch(function () { return null; });
   }
@@ -257,7 +265,7 @@
         ttclid: jornada.ttclid || "",
         user_data: { fbc: cookie("_fbc"), fbp: cookie("_fbp"), email: extra.email || "", phone: extra.phone || "" },
         custom_data: { content_name: extra.slot || slotDaPagina(), value: extra.value, currency: extra.currency }
-      });
+      }, nome === "InitiateCheckout" || nome === "AddToCart");
     }
     post("/api/tiktok/event", {
       event_name: nome,
