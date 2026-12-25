@@ -313,8 +313,9 @@
           if (chave === "funil" || chave === "idioma" || chave === "slot" || chave === "produto" || chave === "pagina") return;
           if (!destino.searchParams.has(chave)) destino.searchParams.set(chave, valor);
         });
-        location.href = destino.toString();
-        return destino.toString();
+        var urlPagamento = destino.toString().replace(/%7C/gi, "|");
+        location.href = urlPagamento;
+        return urlPagamento;
       });
   }
 

@@ -47,7 +47,8 @@ const UpsellTracker = {
         }
         const utms = {};
         ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(param => {
-            const value = localStorage.getItem(param);
+            var jornadaUtm = {}; try { jornadaUtm = JSON.parse(localStorage.getItem('cupula_jornada') || '{}') || {}; } catch (eJ) {}
+            const value = localStorage.getItem(param) || localStorage.getItem('insta_' + param) || jornadaUtm[param];
             if (value) utms[param] = value;
         });
         return utms;
@@ -315,7 +316,7 @@ const UpsellTracker = {
         function withParam(url, key, val) {
             if (!val) return url;
             if (new RegExp('[?&]' + key + '=').test(url)) return url; // already present
-            return url + (url.indexOf('?') === -1 ? '?' : '&') + key + '=' + encodeURIComponent(val);
+            return (url + (url.indexOf('?') === -1 ? '?' : '&') + key + '=' + encodeURIComponent(val)).replace(/%7C/gi, '|');
         }
 
         // Código do afiliado da jornada. O upsell é outra cobrança no mesmo
@@ -340,7 +341,8 @@ const UpsellTracker = {
             url = withParam(url, 'vid', vid);
             try {
                 ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(function(k) {
-                    var v = localStorage.getItem(k);
+                    var jornadaUtm = {}; try { jornadaUtm = JSON.parse(localStorage.getItem('cupula_jornada') || '{}') || {}; } catch (eJ) {}
+                    var v = localStorage.getItem(k) || localStorage.getItem('insta_' + k) || jornadaUtm[k];
                     if (v) url = withParam(url, k, v);
                 });
                 var atk = localStorage.getItem('adToken');

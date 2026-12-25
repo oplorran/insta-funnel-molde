@@ -200,7 +200,9 @@
         // checkout quase nunca ainda tem a query do anúncio — sem o prefixo
         // insta_ a venda ia pra PerfectPay/UTMify sem UTM ("UTMs inválidas").
         ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function (p) {
-            var v = cur.get(p) || localStorage.getItem('insta_' + p) || localStorage.getItem(p);
+            var jornadaUtm = {};
+            try { jornadaUtm = JSON.parse(localStorage.getItem('cupula_jornada') || '{}') || {}; } catch (eJ) {}
+            var v = cur.get(p) || localStorage.getItem('insta_' + p) || localStorage.getItem(p) || jornadaUtm[p];
             if (v) url.searchParams.set(p, v);
         });
         var atk = localStorage.getItem('adToken');
