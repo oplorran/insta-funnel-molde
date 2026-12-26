@@ -407,7 +407,7 @@ module.exports = {
       res.setHeader("Cache-Control", "private, no-store");
       const resposta = {
         capi_enabled: true,
-        price_basic: 37,
+        price_basic: idioma === "en" ? 47 : 37,
         price_complete: 67,
         currency: idioma === "pt" ? "BRL" : "USD",
       };
